@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KV Suite</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="header">
+    <a href="/" class="logo">
+      <div class="logo-icon suite">KV</div>
+      <span class="logo-text">KV Suite</span>
+    </a>
+    <nav class="nav">
+      <a href="/excel" class="nav-btn">Bang tinh</a>
+      <a href="/word" class="nav-btn">Soan thao</a>
+    </nav>
+  </header>
+
+  <main class="home">
+    <h1 class="home-title">KV Suite</h1>
+    <p class="home-subtitle">Tao va chinh sua tai lieu truc tuyen</p>
+
+    <div class="cards">
+      <a href="/excel" class="card">
+        <div class="card-icon excel">S</div>
+        <h2 class="card-title">Bang tinh moi</h2>
+        <p class="card-desc">Tao bang tinh, tinh toan. Dinh dang .kvcel</p>
+      </a>
+      <a href="/word" class="card">
+        <div class="card-icon word">W</div>
+        <h2 class="card-title">Van ban moi</h2>
+        <p class="card-desc">Soan thao van ban voi trinh chinh sua phong phu. Dinh dang .kvw</p>
+      </a>
+    </div>
+
+    <div class="files-section">
+      <h3 class="files-title">File da luu</h3>
+      <div class="files-grid" id="filesList">
+        <div class="empty-msg">Chua co file nao. Bat dau tao file moi!</div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    async function loadFiles() {
+      try {
+        const res = await fetch('/api/files');
+        const files = await res.json();
+        const el = document.getElementById('filesList');
+        if (!files.length) {
+          el.innerHTML = '<div class="empty-msg">Chua co file nao. Bat dau tao file moi!</div>';
+          return;
+        }
+        el.innerHTML = files.map(f => `
+          <div class="file-item" onclick="openFile('${f.name}')">
+            <div class="file-icon ${f.type}">${f.type === 'excel' ? 'S' : 'W'}</div>
+            <div class="file-info">
+              <div class="file-name">${f.name}</div>
+              <div class="file-meta">${fmtSize(f.size)} - ${fmtDate(f.modified)}</div>
+            </div>
+            <div class="file-actions">
+              <button class="file-btn" onclick="event.stopPropagation();shareFile('${f.name}')" title="Chia se">L</button>
+              <button class="file-btn delete" onclick="event.stopPropagation();deleteFile('${f.name}')" title="Xoa">X</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function openFile(name) {
+      window.open('/view/' + encodeURIComponent(name), '_blank');
+    }
+
+    async function deleteFile(name) {
+      if (!confirm('Xoa "' + name + '"?')) return;
+      await fetch('/api/file/' + encodeURIComponent(name), { method: 'DELETE' });
+      toast('Da xoa');
+      loadFiles();
+    }
+
+    function shareFile(name) {
+      var url = location.origin + '/view/' + encodeURIComponent(name);
+      navigator.clipboard.writeText(url).then(function() {
+        toast('Da copy link!');
+      }).catch(function() {
+        prompt('Copy link:', url);
+      });
+    }
+
+    function fmtSize(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(1) + ' MB';
+    }
+
+    function fmtDate(d) {
+      var dt = new Date(d);
+      return dt.toLocaleDateString('vi-VN') + ' ' + dt.toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'});
+    }
+
+    function toast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(function() { t.classList.remove('show'); }, 2000);
+    }
+
+    loadFiles();
+  </script>
+</body>
+</html>
