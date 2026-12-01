@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KV Write</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="editor-layout">
+    <header class="header">
+      <a href="/" class="logo">
+        <div class="logo-icon word">W</div>
+        <span class="logo-text">KV Write</span>
+      </a>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="text" id="filename" class="name-box" value="Van ban moi" style="width:160px">
+        <button class="btn btn-primary word" onclick="saveFile()">Luu</button>
+        <button class="btn btn-secondary" onclick="shareFile()">Chia se</button>
+        <a href="/" class="btn btn-secondary">X</a>
+      </div>
+    </header>
+
+    <div class="word-editor">
+      <div class="word-toolbar">
+        <div class="toolbar-group">
+          <select class="tool-select" id="formatBlock" onchange="execFormatBlock()">
+            <option value="p">Paragraph</option>
+            <option value="h1">Heading 1</option>
+            <option value="h2">Heading 2</option>
+            <option value="h3">Heading 3</option>
+            <option value="blockquote">Quote</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <select class="tool-select" id="fontName" onchange="execCommand('fontName', this.value)">
+            <option value="Segoe UI">Segoe UI</option>
+            <option value="Arial">Arial</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Courier New">Courier New</option>
+            <option value="Georgia">Georgia</option>
+          </select>
+          <select class="tool-select" id="fontSize" onchange="execCommand('fontSize', this.value)">
+            <option value="2">Small</option>
+            <option value="3" selected>Normal</option>
+            <option value="4">Medium</option>
+            <option value="5">Large</option>
+            <option value="6">X-Large</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn bold" onclick="execCmd('bold')" title="Bold">B</button>
+          <button class="tool-btn italic" onclick="execCmd('italic')" title="Italic">I</button>
+          <button class="tool-btn underline" onclick="execCmd('underline')" title="Underline">U</button>
+          <button class="tool-btn" onclick="execCmd('strikeThrough')" title="Strikethrough" style="text-decoration:line-through">S</button>
+        </div>
+        <div class="toolbar-group">
+          <input type="color" class="tool-color" value="#000000" onchange="execCommand('foreColor', this.value)">
+          <input type="color" class="tool-color" value="#ffff00" onchange="execCommand('hiliteColor', this.value)">
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="execCmd('justifyLeft')" title="Align Left">L</button>
+          <button class="tool-btn" onclick="execCmd('justifyCenter')" title="Align Center">C</button>
+          <button class="tool-btn" onclick="execCmd('justifyRight')" title="Align Right">R</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="execCmd('insertUnorderedList')" title="Bullet List">-</button>
+          <button class="tool-btn" onclick="execCmd('insertOrderedList')" title="Numbered List">1.</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="insertLink()" title="Insert Link">L</button>
+          <button class="tool-btn" onclick="insertHR()" title="Horizontal Line">-</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="execCmd('undo')" title="Undo">U</button>
+          <button class="tool-btn" onclick="execCmd('redo')" title="Redo">R</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="clearFormatting()" title="Clear">X</button>
+        </div>
+      </div>
+
+      <div class="word-canvas-container">
+        <div class="word-canvas" id="editor" contenteditable="true">
+          <p>Bat dau gon noi dung van ban o day...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var fileParam = params.get('file');
+    if (fileParam) {
+      document.getElementById('filename').value = fileParam.replace(/\.(kvcel|kvw)$/, '');
+      loadFile(fileParam);
+    }
+
+    async function loadFile(name) {
+      try {
+        var res = await fetch('/api/file/' + encodeURIComponent(name));
+        if (!res.ok) throw new Error();
+        var data = await res.json();
+        if (data.content && data.content.html) {
+          document.getElementById('editor').innerHTML = data.content.html;
+        }
+        toast('Da tai file');
+      } catch (e) { toast('Loi tai file'); }
+    }
+
+    function execCmd(cmd, val) {
+      document.execCommand(cmd, false, val || null);
+      document.getElementById('editor').focus();
+    }
+
+    function execCommand(cmd, val) {
+      document.execCommand(cmd, false, val);
+      document.getElementById('editor').focus();
+    }
+
+    function execFormatBlock() {
+      document.execCommand('formatBlock', false, document.getElementById('formatBlock').value);
+      document.getElementById('editor').focus();
+    }
+
+    function insertLink() {
+      var url = prompt('Nhap URL:', 'https://');
+      if (url) document.execCommand('createLink', false, url);
+    }
+
+    function insertHR() { document.execCommand('insertHorizontalRule'); }
+    function clearFormatting() { document.execCommand('removeFormat'); document.getElementById('editor').focus(); }
+
+    async function saveFile() {
+      var name = document.getElementById('filename').value.trim() || 'Van ban moi';
+      var content = {
+        html: document.getElementById('editor').innerHTML,
+        text: document.getElementById('editor').innerText
+      };
+      try {
+        var res = await fetch('/api/file/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: name, content: content, type: 'word' })
+        });
+        var data = await res.json();
+        if (data.success) toast('Da luu: ' + data.filename);
+      } catch (e) { toast('Loi luu file'); }
+    }
+
+    async function shareFile() {
+      await saveFile();
+      var name = document.getElementById('filename').value.trim();
+      var url = location.origin + '/view/' + encodeURIComponent(name + '.kvw');
+      navigator.clipboard.writeText(url).then(function() {
+        toast('Da copy link!');
+      }).catch(function() { prompt('Copy link:', url); });
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.ctrlKey && e.key === 's') { e.preventDefault(); saveFile(); }
+    });
+
+    function toast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(function() { t.classList.remove('show'); }, 2000);
+    }
+  </script>
+</body>
+</html>

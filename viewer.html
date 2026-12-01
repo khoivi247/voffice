@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Viewer</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f5f5f5; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    .tb {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0 14px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .tb-left { display: flex; align-items: center; gap: 8px; }
+    .tb-icon {
+      width: 20px; height: 20px; border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; color: #fff; font-weight: 700; flex-shrink: 0;
+    }
+    .tb-icon.excel { background: #217346; }
+    .tb-icon.word { background: #2b579a; }
+    .tb-name { font-size: 12px; font-weight: 500; color: #333; }
+    .tb-ext {
+      font-size: 10px; color: #888; background: #f0f0f0;
+      padding: 1px 5px; border-radius: 3px;
+    }
+    .tb-right { display: flex; align-items: center; gap: 3px; }
+    .tb-btn {
+      height: 26px; padding: 0 8px; border: none; border-radius: 4px;
+      cursor: pointer; font-size: 11px; font-weight: 500;
+      display: flex; align-items: center; gap: 3px;
+      background: transparent; color: #333; transition: background 0.12s;
+    }
+    .tb-btn:hover { background: #f0f0f0; }
+    .tb-btn.primary { background: #217346; color: #fff; }
+    .tb-btn.primary:hover { background: #1a5c38; }
+    .tb-btn.primary.word { background: #2b579a; }
+    .tb-btn.primary.word:hover { background: #1e3f6f; }
+    .tb-sep { width: 1px; height: 18px; background: #e0e0e0; margin: 0 3px; }
+
+    .body { flex: 1; overflow: auto; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
+
+    .card {
+      background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      width: 100%; max-width: 1100px; overflow: hidden;
+    }
+    .card-hd {
+      padding: 12px 16px; border-bottom: 1px solid #e0e0e0;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .card-hd h2 { font-size: 14px; font-weight: 600; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 8px;
+      font-size: 10px; font-weight: 600; color: #fff;
+    }
+    .badge.excel { background: #217346; }
+    .badge.word { background: #2b579a; }
+    .card-bd { padding: 16px; overflow: auto; max-height: calc(100vh - 100px); }
+
+    .vt { border-collapse: collapse; font-size: 12px; width: 100%; }
+    .vt th {
+      background: #f8f8f8; border: 1px solid #e0e0e0; padding: 4px 8px;
+      font-weight: 500; text-align: center; position: sticky; top: 0; z-index: 2;
+    }
+    .vt th.rh { min-width: 36px; width: 36px; z-index: 3; }
+    .vt td { border: 1px solid #e0e0e0; padding: 3px 6px; min-width: 80px; height: 24px; white-space: nowrap; }
+    .vt tr:nth-child(even) td { background: #fafafa; }
+
+    .vd { font-size: 14px; line-height: 1.8; color: #333; max-width: 800px; }
+    .vd h1 { font-size: 24px; margin-bottom: 12px; color: #1a1a1a; }
+    .vd h2 { font-size: 20px; margin-bottom: 8px; color: #1a1a1a; }
+    .vd h3 { font-size: 16px; margin-bottom: 6px; color: #1a1a1a; }
+    .vd p { margin-bottom: 6px; }
+    .vd blockquote { border-left: 3px solid #2b579a; padding-left: 12px; color: #666; margin: 6px 0; }
+
+    .empty { text-align: center; padding: 48px; color: #aaa; font-size: 13px; }
+    .err { text-align: center; padding: 48px; color: #d13438; font-size: 13px; }
+
+    .ld {
+      text-align: center; padding: 48px; color: #aaa; font-size: 13px;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #1a1a1a; color: #fff;
+      padding: 8px 14px; border-radius: 6px; font-size: 12px; z-index: 9999;
+      opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-icon" id="tbIcon"></div>
+      <span class="tb-name" id="tbName">...</span>
+      <span class="tb-ext" id="tbExt"></span>
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn" onclick="copyLink()">Link</button>
+      <button class="tb-btn" onclick="downloadFile()">Tai</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn primary" id="editBtn">Sua</button>
+      <div class="tb-sep"></div>
+      <a href="/" class="tb-btn">X</a>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="card">
+      <div class="card-hd">
+        <span class="badge" id="badge"></span>
+        <h2 id="title">...</h2>
+      </div>
+      <div class="card-bd" id="content">
+        <div class="ld">Dang tai...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var filename = decodeURIComponent(window.location.pathname.split('/view/')[1]);
+    var isExcel = false;
+
+    async function init() {
+      if (!filename) { showError('Khong tim thay file'); return; }
+
+      isExcel = filename.endsWith('.kvcel');
+      var ext = isExcel ? '.kvcel' : '.kvw';
+      var short = filename.replace(/\.(kvcel|kvw)$/, '');
+
+      document.title = short + ' - KV ' + (isExcel ? 'Sheet' : 'Write');
+      document.getElementById('tbName').textContent = short;
+      document.getElementById('tbExt').textContent = ext;
+      document.getElementById('tbIcon').className = 'tb-icon ' + (isExcel ? 'excel' : 'word');
+      document.getElementById('tbIcon').textContent = isExcel ? 'S' : 'W';
+
+      var bd = document.getElementById('badge');
+      bd.textContent = isExcel ? 'Bang tinh' : 'Van ban';
+      bd.className = 'badge ' + (isExcel ? 'excel' : 'word');
+      document.getElementById('title').textContent = short;
+
+      var eb = document.getElementById('editBtn');
+      eb.className = 'tb-btn primary ' + (isExcel ? '' : 'word');
+      eb.onclick = function() {
+        location.href = (isExcel ? '/excel' : '/word') + '?file=' + encodeURIComponent(filename);
+      };
+
+      try {
+        var res = await fetch('/api/file/' + encodeURIComponent(filename));
+        if (!res.ok) throw new Error();
+        var data = await res.json();
+        if (isExcel) renderSpreadsheet(data.content);
+        else renderDocument(data.content);
+      } catch (e) { showError('Khong tim thay file hoac file bi loi'); }
+    }
+
+    function showError(msg) {
+      document.getElementById('content').innerHTML = '<div class="err">' + msg + '</div>';
+    }
+
+    function renderSpreadsheet(content) {
+      var cells = content.cells || {};
+      var el = document.getElementById('content');
+      var keys = Object.keys(cells);
+      if (!keys.length) { el.innerHTML = '<div class="empty">File trong</div>'; return; }
+
+      var maxR = 0, maxC = 0;
+      keys.forEach(function(k) {
+        var m = k.match(/^([A-Z]+)(\d+)$/);
+        if (m) { maxC = Math.max(maxC, m[1].charCodeAt(0) - 65); maxR = Math.max(maxR, parseInt(m[2]) - 1); }
+      });
+
+      var h = '<table class="vt"><thead><tr><th></th>';
+      for (var c = 0; c <= maxC; c++) h += '<th>' + String.fromCharCode(65 + c) + '</th>';
+      h += '</tr></thead><tbody>';
+
+      for (var r = 0; r <= maxR; r++) {
+        h += '<tr><th class="rh">' + (r + 1) + '</th>';
+        for (var c = 0; c <= maxC; c++) {
+          var key = String.fromCharCode(65 + c) + (r + 1);
+          var cell = cells[key] || {};
+          var val = cell.value || '';
+          if (val.startsWith('=')) val = evalF(val, cells);
+          var s = [];
+          if (cell.bold) s.push('font-weight:700');
+          if (cell.italic) s.push('font-style:italic');
+          if (cell.fontColor) s.push('color:' + cell.fontColor);
+          if (cell.bgColor && cell.bgColor !== '#ffffff') s.push('background:' + cell.bgColor);
+          if (cell.align) s.push('text-align:' + cell.align);
+          h += '<td style="' + s.join(';') + '">' + esc(val) + '</td>';
+        }
+        h += '</tr>';
+      }
+      h += '</tbody></table>';
+      el.innerHTML = h;
+    }
+
+    function evalF(f, cells) {
+      try {
+        var e = f.substring(1).toUpperCase();
+        var sm = e.match(/SUM\(([A-Z]+\d+):([A-Z]+\d+)\)/);
+        if (sm) return rv(sm[1], sm[2], cells).reduce(function(a, b) { return a + (parseFloat(b) || 0); }, 0);
+        var am = e.match(/AVG\(([A-Z]+\d+):([A-Z]+\d+)\)/);
+        if (am) { var vs = rv(am[1], am[2], cells).map(Number); return (vs.reduce(function(a, b) { return a + b; }, 0) / vs.length).toFixed(2); }
+        var cm = e.match(/COUNT\(([A-Z]+\d+):([A-Z]+\d+)\)/);
+        if (cm) return rv(cm[1], cm[2], cells).filter(function(v) { return !isNaN(v); }).length;
+        var ev = e.replace(/([A-Z]+)(\d+)/g, function(m, col, row) {
+          var k = col + row; var c = cells[k] || {}; var v = c.value || '0';
+          if (v.startsWith('=')) v = evalF(v, cells); return parseFloat(v) || 0;
+        });
+        var r = Function('"use strict"; return (' + ev + ')')();
+        return isNaN(r) ? r : (Number.isInteger(r) ? r : r.toFixed(2));
+      } catch (ex) { return '#ERROR'; }
+    }
+
+    function rv(s, e, cells) {
+      var sc = s.charCodeAt(0) - 65, sr = parseInt(s.substring(1)) - 1;
+      var ec = e.charCodeAt(0) - 65, er = parseInt(e.substring(1)) - 1;
+      var v = [];
+      for (var r = sr; r <= er; r++) for (var c = sc; c <= ec; c++) {
+        var k = String.fromCharCode(65 + c) + (r + 1);
+        var cell = cells[k] || {}; var val = cell.value || '';
+        if (val.startsWith('=')) val = evalF(val, cells); v.push(val);
+      }
+      return v;
+    }
+
+    function renderDocument(content) {
+      var el = document.getElementById('content');
+      var html = content.html || '<p style="color:#aaa">File trong</p>';
+      el.innerHTML = '<div class="vd">' + html + '</div>';
+    }
+
+    function downloadFile() { location.href = '/api/export/' + encodeURIComponent(filename); }
+
+    function copyLink() {
+      navigator.clipboard.writeText(location.href).then(function() {
+        toast('Da copy link!');
+      }).catch(function() { prompt('Copy link:', location.href); });
+    }
+
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    function toast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(function() { t.classList.remove('show'); }, 2000);
+    }
+
+    init();
+  </script>
+</body>
+</html>

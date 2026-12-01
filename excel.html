@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KV Sheet</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="editor-layout">
+    <header class="header">
+      <a href="/" class="logo">
+        <div class="logo-icon excel">S</div>
+        <span class="logo-text">KV Sheet</span>
+      </a>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="text" id="filename" class="name-box" value="Bang tinh moi" style="width:160px">
+        <button class="btn btn-primary" onclick="saveFile()">Luu</button>
+        <button class="btn btn-secondary" onclick="shareFile()">Chia se</button>
+        <a href="/" class="btn btn-secondary">X</a>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <select class="tool-select" id="fontFamily" onchange="setFontFamily()">
+          <option value="Segoe UI">Segoe UI</option>
+          <option value="Arial">Arial</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+        <select class="tool-select" id="fontSize" onchange="setFontSize()">
+          <option value="10">10</option>
+          <option value="11">11</option>
+          <option value="12" selected>12</option>
+          <option value="14">14</option>
+          <option value="16">16</option>
+          <option value="20">20</option>
+        </select>
+      </div>
+      <div class="toolbar-group">
+        <button class="tool-btn bold" onclick="toggleBold()" title="Bold">B</button>
+        <button class="tool-btn italic" onclick="toggleItalic()" title="Italic">I</button>
+        <button class="tool-btn underline" onclick="toggleUnderline()" title="Underline">U</button>
+      </div>
+      <div class="toolbar-group">
+        <input type="color" class="tool-color" id="fontColor" value="#000000" onchange="setFontColor()">
+        <input type="color" class="tool-color" id="bgColor" value="#ffffff" onchange="setBgColor()">
+      </div>
+      <div class="toolbar-group">
+        <button class="tool-btn" onclick="setAlign('left')" title="Căn trai">L</button>
+        <button class="tool-btn" onclick="setAlign('center')" title="Căn giua">C</button>
+        <button class="tool-btn" onclick="setAlign('right')" title="Căn phai">R</button>
+      </div>
+      <div class="toolbar-group">
+        <button class="tool-btn" onclick="clearCell()" title="Xoa noi dung">X</button>
+        <button class="tool-btn" onclick="clearAll()" title="Xoa tat ca">XX</button>
+      </div>
+    </div>
+
+    <div class="formula-bar">
+      <span class="formula-label">fx</span>
+      <input type="text" id="formulaInput" class="formula-input" placeholder="Nhap gia tri hoac cong thuc (VD: =SUM(A1:A5))" onkeydown="if(event.key==='Enter')applyFormula()">
+    </div>
+
+    <div class="spreadsheet-container">
+      <table class="spreadsheet" id="spreadsheet"></table>
+    </div>
+
+    <div class="status-bar">
+      <span id="cellInfo">A1</span>
+      <span id="cellValue"></span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/js/spreadsheet.js"></script>
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var fileParam = params.get('file');
+    if (fileParam) {
+      document.getElementById('filename').value = fileParam.replace(/\.(kvcel|kvw)$/, '');
+      loadFile(fileParam);
+    }
+
+    async function loadFile(name) {
+      try {
+        var res = await fetch('/api/file/' + encodeURIComponent(name));
+        if (!res.ok) throw new Error();
+        var data = await res.json();
+        if (data.content && data.content.cells) {
+          loadCellsFromData(data.content.cells);
+          if (data.content.colWidths) colWidths = data.content.colWidths;
+          if (data.content.rowHeights) rowHeights = data.content.rowHeights;
+          renderSheet();
+        }
+        toast('Da tai file');
+      } catch (e) { toast('Loi tai file'); }
+    }
+
+    async function saveFile() {
+      var name = document.getElementById('filename').value.trim() || 'Bang tinh moi';
+      var content = { cells: getAllCellsData(), colWidths: colWidths, rowHeights: rowHeights };
+      try {
+        var res = await fetch('/api/file/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: name, content: content, type: 'excel' })
+        });
+        var data = await res.json();
+        if (data.success) toast('Da luu: ' + data.filename);
+      } catch (e) { toast('Loi luu file'); }
+    }
+
+    async function shareFile() {
+      await saveFile();
+      var name = document.getElementById('filename').value.trim();
+      var url = location.origin + '/view/' + encodeURIComponent(name + '.kvcel');
+      navigator.clipboard.writeText(url).then(function() {
+        toast('Da copy link!');
+      }).catch(function() { prompt('Copy link:', url); });
+    }
+  </script>
+</body>
+</html>
